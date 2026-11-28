@@ -23,4 +23,5 @@ webapp:
   production:
     hostnames: [api-fitness.fixcomap.com]
   development:
+    public: true
     hostnames: [api-fitness.dev.fixcomap.com]
