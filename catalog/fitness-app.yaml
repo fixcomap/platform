@@ -12,12 +12,13 @@ webapp:
   # Alta en dos releases: público por entorno tras su primer deploy.
   public: false
   monitoring: true
-  # IA con Claude en Vertex AI: sin claves, la cuenta de runtime y la factura de GCP.
+  # IA con Claude directo (API de Anthropic, ANTHROPIC_API_KEY). Vertex AI queda
+  # listo como alternativa (cuenta de runtime, sin claves) si hay cuota de Claude.
   vertex_ai: true
-  secrets: [DATABASE_URL]
+  secrets: [DATABASE_URL, ANTHROPIC_API_KEY]
   env:
     API_URL: "{api_url}"
-    IA_PROVEEDOR: "vertex-claude"
+    IA_PROVEEDOR: "claude"
     IA_VERTEX_PROYECTO: "fixcomap-core"
   migrate: npm run migrar
   production:
