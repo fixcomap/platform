@@ -18,7 +18,10 @@ webapp:
   # Login (cuentas opcionales): AUTH_SECRETO firma los HMAC de emails y códigos
   # (32+ caracteres al azar, distinto por entorno) y RESEND_API_KEY manda el
   # mail con el código desde mail.fixcomap.com (DNS en infra/dns/mail.tf).
-  secrets: [DATABASE_URL, ANTHROPIC_API_KEY, AUTH_SECRETO, RESEND_API_KEY]
+  # Copia en la nube: COPIAS_CLAVE cifra la copia de cada cuenta con AES-256-GCM
+  # (32 bytes al azar en base64, distinta por entorno). Con el placeholder o
+  # inválida, la API arranca igual y la copia queda apagada.
+  secrets: [DATABASE_URL, ANTHROPIC_API_KEY, AUTH_SECRETO, RESEND_API_KEY, COPIAS_CLAVE]
   env:
     API_URL: "{api_url}"
     IA_PROVEEDOR: "claude"
