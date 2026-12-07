@@ -26,8 +26,14 @@ webapp:
     MAIL_PROVEEDOR: "resend"
     MAIL_REMITENTE: "UnaMás <codigo@mail.fixcomap.com>"
   migrate: npm run migrar
+  # MAIL_TOPE_DIA: mails por día de cada entorno. Comparten el plan gratis de
+  # Resend (100 por día): dev no le puede gastar el cupo a producción.
   production:
     hostnames: [api-fitness.fixcomap.com]
+    env:
+      MAIL_TOPE_DIA: "80"
   development:
     public: true
     hostnames: [api-fitness.dev.fixcomap.com]
+    env:
+      MAIL_TOPE_DIA: "20"
