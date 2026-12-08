@@ -63,8 +63,9 @@ locals {
         # Cloudflare Access y la API con ACCESO_EMAILS). Producción nunca.
         restricted = e == "development" && w.front != null && try(w[e].restricted, true)
         # {api_url} y {front_url}: primer hostname de la API y del front en este entorno.
+        # webapp.<entorno>.env pisa o suma variables a webapp.env solo en ese entorno.
         env = {
-          for name, value in w.env : name => replace(replace(value,
+          for name, value in merge(w.env, try(w[e].env, {})) : name => replace(replace(value,
             "{api_url}", "https://${w[e].hostnames[0]}"),
           "{front_url}", "https://${try(w[e].front_hostnames[0], w[e].hostnames[0])}")
         }

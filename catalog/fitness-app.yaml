@@ -15,14 +15,32 @@ webapp:
   # IA con Claude directo (API de Anthropic, ANTHROPIC_API_KEY). Vertex AI queda
   # listo como alternativa (cuenta de runtime, sin claves) si hay cuota de Claude.
   vertex_ai: true
-  secrets: [DATABASE_URL, ANTHROPIC_API_KEY]
+  # Login (cuentas opcionales): AUTH_SECRETO firma los HMAC de emails y códigos
+  # (32+ caracteres al azar, distinto por entorno) y RESEND_API_KEY manda el
+  # mail con el código desde mail.fixcomap.com (DNS en infra/dns/mail.tf).
+  # Copia en la nube: COPIAS_CLAVE cifra la copia de cada cuenta con AES-256-GCM
+  # (32 bytes al azar en base64, distinta por entorno). Con el placeholder o
+  # inválida, la API arranca igual y la copia queda apagada.
+  secrets: [DATABASE_URL, ANTHROPIC_API_KEY, AUTH_SECRETO, RESEND_API_KEY, COPIAS_CLAVE]
   env:
     API_URL: "{api_url}"
     IA_PROVEEDOR: "claude"
     IA_VERTEX_PROYECTO: "fixcomap-core"
+    MAIL_PROVEEDOR: "resend"
+    MAIL_REMITENTE: "UnaMás <codigo@mail.fixcomap.com>"
+    # Entrar con Google: los OAuth client ID de Google Cloud, separados por coma,
+    # el de tipo "Aplicación web" primero (no son secretos). Vacía: la app no
+    # muestra el botón y el resto sigue igual.
+    GOOGLE_CLIENT_IDS: ""
   migrate: npm run migrar
+  # MAIL_TOPE_DIA: mails por día de cada entorno. Comparten el plan gratis de
+  # Resend (100 por día): dev no le puede gastar el cupo a producción.
   production:
     hostnames: [api-fitness.fixcomap.com]
+    env:
+      MAIL_TOPE_DIA: "80"
   development:
     public: true
     hostnames: [api-fitness.dev.fixcomap.com]
+    env:
+      MAIL_TOPE_DIA: "20"
