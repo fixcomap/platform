@@ -31,11 +31,12 @@ webapp:
     # Entrar con Google: los OAuth client ID de Google Cloud, separados por coma,
     # el de tipo "Aplicación web" primero (no son secretos). Vacía: la app no
     # muestra el botón y el resto sigue igual.
-    GOOGLE_CLIENT_IDS: ""
+    GOOGLE_CLIENT_IDS: "205973511585-bkd1vseoj77glehsodvd3ommidd101tu.apps.googleusercontent.com"
   migrate: npm run migrar
   # MAIL_TOPE_DIA: mails por día de cada entorno. Comparten el plan gratis de
   # Resend (100 por día): dev no le puede gastar el cupo a producción.
   production:
+    public: true
     hostnames: [api-fitness.fixcomap.com]
     env:
       MAIL_TOPE_DIA: "80"
