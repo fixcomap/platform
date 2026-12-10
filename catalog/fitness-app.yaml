@@ -36,6 +36,7 @@ webapp:
   # MAIL_TOPE_DIA: mails por día de cada entorno. Comparten el plan gratis de
   # Resend (100 por día): dev no le puede gastar el cupo a producción.
   production:
+    public: true
     hostnames: [api-fitness.fixcomap.com]
     env:
       MAIL_TOPE_DIA: "80"
