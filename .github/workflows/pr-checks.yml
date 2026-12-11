@@ -70,6 +70,20 @@ jobs:
                   [ "$(yq -r ".webapp.$e.hostnames | length" "$f")" -gt 0 ] || fail "$f" "falta webapp.$e.hostnames"
                 done
                 case "$(yq -r '.webapp.runtime // "go"' "$f")" in go|node) ;; *) fail "$f" "webapp.runtime desconocido (go, node)" ;; esac
+                case "$(yq -r '.webapp.separate_runtime // false' "$f")" in
+                  false) ;;
+                  true)
+                    # <service>-dev-runtime también es una SA (máximo 30 caracteres).
+                    [ "${#svc}" -le 18 ] || fail "$f" "webapp.separate_runtime: webapp.service de hasta 18 caracteres"
+                    [ "$(yq -r '.webapp.secrets != null' "$f")" = true ] || fail "$f" "webapp.separate_runtime necesita webapp.secrets (no sirve con el contrato original)"
+                    ;;
+                  *) fail "$f" "webapp.separate_runtime: true o false" ;;
+                esac
+                # Tamaño y techo de instancias: dentro del free tier y del tope de gasto.
+                for p in .webapp .webapp.production .webapp.development; do
+                  case "$(yq -r "$p.memory // \"256Mi\"" "$f")" in 256Mi|512Mi) ;; *) fail "$f" "$p.memory: 256Mi o 512Mi" ;; esac
+                  case "$(yq -r "$p.max_instances // 2" "$f")" in 1|2) ;; *) fail "$f" "$p.max_instances: 1 o 2" ;; esac
+                done
                 # Variables de entorno: el nombre del secreto sale de ellas.
                 bad=$(yq -r '(.webapp.secrets // [])[], ((.webapp.env // {}) | keys)[]' "$f" | grep -Ev '^[A-Z][A-Z0-9_]*$' || true)
                 [ -z "$bad" ] || fail "$f" "webapp.secrets/env: nombres de variable inválidos: $bad"

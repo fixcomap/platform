@@ -16,13 +16,21 @@ locals {
 
   webapps = {
     for k, v in local.all : k => {
-      service     = v.webapp.service
-      runtime     = try(v.webapp.runtime, "go")
-      public      = try(v.webapp.public, false)
-      monitoring  = try(v.webapp.monitoring, false)
+      service    = v.webapp.service
+      runtime    = try(v.webapp.runtime, "go")
+      public     = try(v.webapp.public, false)
+      monitoring = try(v.webapp.monitoring, false)
       # vertex_ai: la cuenta de runtime puede llamar a Vertex AI (se factura en el proyecto).
-      vertex_ai   = try(v.webapp.vertex_ai, false)
-      health_path = try(v.webapp.health_path, "/health")
+      vertex_ai = try(v.webapp.vertex_ai, false)
+      # separate_runtime: desarrollo con su propia cuenta de runtime (<service>-dev-runtime) en vez de
+      # compartir <service>-runtime con producción. Cada una lee solo los secretos de su entorno, así que
+      # código que corre en desarrollo no alcanza los de producción. Solo con webapp.secrets (no legacy).
+      separate_runtime = try(v.webapp.separate_runtime, false)
+      # Tamaño y techo de instancias de Cloud Run; webapp.<entorno>.memory y .max_instances los pisan
+      # en ese entorno. 256Mi y 2 por defecto (free tier y tope de gasto ante un pico).
+      memory        = try(v.webapp.memory, "256Mi")
+      max_instances = try(v.webapp.max_instances, 2)
+      health_path   = try(v.webapp.health_path, "/health")
       # Sonda de disponibilidad: por defecto health_path; una ruta sin base
       # deja que Neon se suspenda entre sondas.
       uptime_path = try(v.webapp.uptime_path, try(v.webapp.health_path, "/health"))
@@ -50,14 +58,16 @@ locals {
         db_name     = try(w[e].db_name, "")
         # webapp.<entorno>.public pisa a webapp.public: desarrollo puede abrirse
         # antes de que exista el servicio de producción.
-        public      = try(w[e].public, w.public)
-        health_path = w.health_path
-        uptime_path = w.uptime_path
-        legacy      = w.legacy
-        runtime_sa  = "${w.service}-runtime"
-        config      = "${w.service}-config"
-        database    = "${w.service}-database-url"
-        migrate     = w.migrate
+        public        = try(w[e].public, w.public)
+        health_path   = w.health_path
+        uptime_path   = w.uptime_path
+        legacy        = w.legacy
+        runtime_sa    = e == "development" && w.separate_runtime ? "${w.service}-dev-runtime" : "${w.service}-runtime"
+        memory        = try(w[e].memory, w.memory)
+        max_instances = try(w[e].max_instances, w.max_instances)
+        config        = "${w.service}-config"
+        database      = "${w.service}-database-url"
+        migrate       = w.migrate
         # webapp.development.restricted (por defecto true con front): dev solo
         # para los emails del secreto compartido dev-acceso-emails (front tras
         # Cloudflare Access y la API con ACCESO_EMAILS). Producción nunca.

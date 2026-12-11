@@ -11,6 +11,10 @@ webapp:
   uptime_path: /vivo           # sin base: Neon se suspende entre sondas
   # Alta en dos releases: público por entorno tras su primer deploy.
   public: false
+  # Desarrollo con su propia cuenta de runtime (fitness-dev-runtime): no lee los secretos de producción.
+  separate_runtime: true
+  # 512Mi: las fotos (sharp) y la grasa (dos fotos en base64) no entran cómodas en 256Mi.
+  memory: 512Mi
   monitoring: true
   # IA con Claude directo (API de Anthropic, ANTHROPIC_API_KEY). Vertex AI queda
   # listo como alternativa (cuenta de runtime, sin claves) si hay cuota de Claude.
@@ -21,7 +25,12 @@ webapp:
   # Copia en la nube: COPIAS_CLAVE cifra la copia de cada cuenta con AES-256-GCM
   # (32 bytes al azar en base64, distinta por entorno). Con el placeholder o
   # inválida, la API arranca igual y la copia queda apagada.
-  secrets: [DATABASE_URL, ANTHROPIC_API_KEY, AUTH_SECRETO, RESEND_API_KEY, COPIAS_CLAVE]
+  # Premium verificado en la API: REVENUECAT_WEBHOOK_SECRETO es el valor que RevenueCat manda en el
+  # header Authorization de su webhook (32+ caracteres al azar, distinto por entorno). Con el placeholder,
+  # la ruta del webhook responde 503 y la API no da Premium a nadie.
+  # REVENUECAT_API_KEY es la clave secreta (sk_...) de la API de RevenueCat: si la API no conoce una compra
+  # (recién hecha o anterior al webhook), le pregunta a RevenueCat antes del 403. Con el placeholder, solo el webhook.
+  secrets: [DATABASE_URL, ANTHROPIC_API_KEY, AUTH_SECRETO, RESEND_API_KEY, COPIAS_CLAVE, REVENUECAT_WEBHOOK_SECRETO, REVENUECAT_API_KEY]
   env:
     API_URL: "{api_url}"
     IA_PROVEEDOR: "claude"
@@ -35,13 +44,22 @@ webapp:
   migrate: npm run migrar
   # MAIL_TOPE_DIA: mails por día de cada entorno. Comparten el plan gratis de
   # Resend (100 por día): dev no le puede gastar el cupo a producción.
+  # IA_TOPE_DIA: pedidos de IA por día entre todos (techo del gasto). Dev es público y usa
+  # la IA real: tope bajo y una sola instancia.
+  # IA_SOLO_PREMIUM: la API exige Premium (webhook de RevenueCat) en las rutas de IA. En dev no:
+  # los APK de prueba traen Premium de prueba, sin compra.
   production:
     public: true
     hostnames: [api-fitness.fixcomap.com]
     env:
       MAIL_TOPE_DIA: "80"
+      IA_TOPE_DIA: "1500"
+      IA_SOLO_PREMIUM: "si"
   development:
     public: true
     hostnames: [api-fitness.dev.fixcomap.com]
+    max_instances: 1
     env:
       MAIL_TOPE_DIA: "20"
+      IA_TOPE_DIA: "100"
+      IA_SOLO_PREMIUM: "no"

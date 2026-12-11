@@ -41,17 +41,29 @@ locals {
     for s, e in local.webapp_services : "${s}-database-url-direct" => { webapp = e.webapp, service = s } if e.migrate != ""
   }
 
-  # Secretos que monta cada servicio; otlp-headers es compartido.
+  # Webapps con cuenta de runtime propia para desarrollo (webapp.separate_runtime).
+  webapps_runtime_dev = { for k, w in local.webapps : k => w if w.separate_runtime }
+
+  # Secretos que monta cada servicio, con la cuenta de runtime (sa) que los lee; otlp-headers es
+  # compartido. Los de cada entorno los lee solo la cuenta de ese entorno: con separate_runtime,
+  # <service>-dev-runtime no alcanza los de producción.
   webapp_secret_access = merge(
     merge([
       for k, w in local.webapps_legacy : {
-        "${k}:config"   = { webapp = k, secret = google_secret_manager_secret.webapp_config[k].id }
-        "${k}:database" = { webapp = k, secret = google_secret_manager_secret.webapp_database_url[k].id }
+        "${k}:config"   = { webapp = k, sa = "${w.service}-runtime", secret = google_secret_manager_secret.webapp_config[k].id }
+        "${k}:database" = { webapp = k, sa = "${w.service}-runtime", secret = google_secret_manager_secret.webapp_database_url[k].id }
       }
     ]...),
-    { for k, w in local.webapps : "${k}:otlp" => { webapp = k, secret = google_secret_manager_secret.otlp_headers.id } },
-    { for id, x in local.webapp_env_secrets : "${x.service}:${x.variable}" => { webapp = x.webapp, secret = google_secret_manager_secret.webapp_env[id].id } },
-    { for s, e in local.webapp_services : "${s}:acceso" => { webapp = e.webapp, secret = google_secret_manager_secret.dev_acceso.id } if e.restricted },
+    { for k, w in local.webapps : "${k}:otlp" => { webapp = k, sa = "${w.service}-runtime", secret = google_secret_manager_secret.otlp_headers.id } },
+    { for k, w in local.webapps_runtime_dev : "${k}:otlp-dev" => { webapp = k, sa = "${w.service}-dev-runtime", secret = google_secret_manager_secret.otlp_headers.id } },
+    { for id, x in local.webapp_env_secrets : "${x.service}:${x.variable}" => { webapp = x.webapp, sa = local.webapp_services[x.service].runtime_sa, secret = google_secret_manager_secret.webapp_env[id].id } },
+    { for s, e in local.webapp_services : "${s}:acceso" => { webapp = e.webapp, sa = e.runtime_sa, secret = google_secret_manager_secret.dev_acceso.id } if e.restricted },
+  )
+
+  # account_id => cuenta de runtime, la compartida o la de desarrollo.
+  runtime_accounts = merge(
+    { for k, sa in google_service_account.webapp_runtime : sa.account_id => sa },
+    { for k, sa in google_service_account.webapp_runtime_dev : sa.account_id => sa },
   )
 }
 
@@ -65,6 +77,14 @@ resource "google_service_account" "webapp_runtime" {
   display_name = "Cloud Run: ${each.key} (catalog/${each.key}.yaml)"
 }
 
+# La de desarrollo, con separate_runtime: solo sus secretos (webapp_secret_access).
+resource "google_service_account" "webapp_runtime_dev" {
+  for_each = local.webapps_runtime_dev
+
+  account_id   = "${each.value.service}-dev-runtime"
+  display_name = "Cloud Run: ${each.key} en desarrollo (catalog/${each.key}.yaml)"
+}
+
 # Vertex AI (modelos de Model Garden) sin claves: la cuenta de runtime de las
 # webapps con vertex_ai: true. El gasto va a la factura del proyecto.
 resource "google_project_iam_member" "webapp_runtime_vertex" {
@@ -75,12 +95,28 @@ resource "google_project_iam_member" "webapp_runtime_vertex" {
   member  = google_service_account.webapp_runtime[each.key].member
 }
 
+resource "google_project_iam_member" "webapp_runtime_dev_vertex" {
+  for_each = { for k, w in local.webapps_runtime_dev : k => w if w.vertex_ai }
+
+  project = var.project_id
+  role    = "roles/aiplatform.user"
+  member  = google_service_account.webapp_runtime_dev[each.key].member
+}
+
 # gh-deployer solo para los servicios que aún no existen (deployers.tf): el
 # resto los despliega <service>-deployer.
 resource "google_service_account_iam_member" "gh_deployer_actas_webapp" {
   for_each = toset(local.webapps_pendientes)
 
   service_account_id = google_service_account.webapp_runtime[each.key].name
+  role               = "roles/iam.serviceAccountUser"
+  member             = google_service_account.gh_deployer.member
+}
+
+resource "google_service_account_iam_member" "gh_deployer_actas_webapp_dev" {
+  for_each = toset([for k in local.webapps_pendientes : k if contains(keys(local.webapps_runtime_dev), k)])
+
+  service_account_id = google_service_account.webapp_runtime_dev[each.key].name
   role               = "roles/iam.serviceAccountUser"
   member             = google_service_account.gh_deployer.member
 }
@@ -208,7 +244,7 @@ resource "google_secret_manager_secret_iam_member" "webapp_runtime_access" {
 
   secret_id = each.value.secret
   role      = "roles/secretmanager.secretAccessor"
-  member    = google_service_account.webapp_runtime[each.value.webapp].member
+  member    = local.runtime_accounts[each.value.sa].member
 }
 
 # Emails que pueden entrar a los entornos de desarrollo restringidos, separados
