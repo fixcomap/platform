@@ -49,10 +49,10 @@ resource "google_cloud_run_v2_service" "service" {
       }
     }
 
-    # max 2: tope de gasto ante un pico o un bucle de reintentos.
+    # webapp.max_instances (por defecto 2): tope de gasto ante un pico o un bucle de reintentos.
     scaling {
       min_instance_count = 0
-      max_instance_count = 2
+      max_instance_count = local.svc.max_instances
     }
 
     containers {
@@ -61,7 +61,7 @@ resource "google_cloud_run_v2_service" "service" {
       resources {
         limits = {
           cpu    = "1"
-          memory = "256Mi"
+          memory = local.svc.memory
         }
         cpu_idle          = true
         startup_cpu_boost = true
