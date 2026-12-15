@@ -69,6 +69,14 @@ resource "google_service_account_iam_member" "webapp_deployer_actas" {
   member             = google_service_account.webapp_deployer[each.key].member
 }
 
+resource "google_service_account_iam_member" "webapp_deployer_actas_dev" {
+  for_each = local.webapps_runtime_dev
+
+  service_account_id = google_service_account.webapp_runtime_dev[each.key].name
+  role               = "roles/iam.serviceAccountUser"
+  member             = google_service_account.webapp_deployer[each.key].member
+}
+
 # Artifact Registry tampoco admite conditions por imagen: escritura en el
 # repositorio compartido; cada deploy usa el digest que construyó su propio job.
 resource "google_artifact_registry_repository_iam_member" "webapp_deployer_writer" {
